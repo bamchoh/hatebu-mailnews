@@ -2,12 +2,13 @@ package main
 
 import (
 	"fmt"
+	"html"
 	"strings"
 
 	"github.com/mmcdole/gofeed"
 )
 
-func nhknewsHTMLBuilder(feed *gofeed.Feed) string {
+func simpleFeedHTMLBuilder(feed *gofeed.Feed) string {
 	var articleHTML strings.Builder
 
 	articleHTML.WriteString(`
@@ -28,21 +29,21 @@ func nhknewsHTMLBuilder(feed *gofeed.Feed) string {
 		articleHTML.WriteString(
 			fmt.Sprintf(
 				"<h2>%s</h2>\n",
-				item.Title,
+				html.EscapeString(item.Title),
 			),
 		)
 
 		articleHTML.WriteString(
 			fmt.Sprintf(
 				"<p>%s</p>\n",
-				item.Description,
+				html.EscapeString(item.Description),
 			),
 		)
 
 		articleHTML.WriteString(
 			fmt.Sprintf(
 				`<p><a href="%s">記事を読む</a></p>`+"\n",
-				item.Link,
+				html.EscapeString(item.Link),
 			),
 		)
 	}

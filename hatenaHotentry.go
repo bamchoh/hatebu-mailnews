@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"html"
 	"offline-hatena/hatena"
 	"os"
 	"strings"
@@ -46,15 +47,15 @@ func hatenaHotentryHTMLBuilder(feed *gofeed.Feed) string {
 			articleHTML.WriteString(
 				fmt.Sprintf(
 					"<h2>%s - ☆%s</h2>\n",
-					item.Title,
-					bookmarkCount[0].Value,
+					html.EscapeString(item.Title),
+					html.EscapeString(bookmarkCount[0].Value),
 				),
 			)
 		} else {
 			articleHTML.WriteString(
 				fmt.Sprintf(
 					"<h2>%s</h2>\n",
-					item.Title,
+					html.EscapeString(item.Title),
 				),
 			)
 		}
@@ -63,8 +64,8 @@ func hatenaHotentryHTMLBuilder(feed *gofeed.Feed) string {
 			articleHTML.WriteString(
 				fmt.Sprintf(
 					`<img src="%s" alt="%s" style="max-width:100%%;height:auto;"><br><br>`+"\n",
-					imageURL[0].Value,
-					item.Title,
+					html.EscapeString(imageURL[0].Value),
+					html.EscapeString(item.Title),
 				),
 			)
 		}
@@ -72,14 +73,14 @@ func hatenaHotentryHTMLBuilder(feed *gofeed.Feed) string {
 		articleHTML.WriteString(
 			fmt.Sprintf(
 				"<p>%s</p>\n",
-				item.Description,
+				html.EscapeString(item.Description),
 			),
 		)
 
 		articleHTML.WriteString(
 			fmt.Sprintf(
 				`<p><a href="%s">記事を読む</a></p>`+"\n",
-				item.Link,
+				html.EscapeString(item.Link),
 			),
 		)
 
@@ -93,8 +94,8 @@ func hatenaHotentryHTMLBuilder(feed *gofeed.Feed) string {
 				articleHTML.WriteString(
 					fmt.Sprintf(
 						"<li>%s <strong>%s</strong> ★%d</li>\n",
-						comment.Comment,
-						comment.User,
+						html.EscapeString(comment.Comment),
+						html.EscapeString(comment.User),
 						comment.StarCount,
 					),
 				)

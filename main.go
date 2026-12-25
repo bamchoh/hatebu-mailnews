@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html"
 	"log"
 	"os"
 	"strings"
@@ -30,17 +31,21 @@ func githubTrendingHTMLBuilder(projects []trending.Project) string {
 `)
 
 	for _, project := range projects {
+		projectURL := ""
+		if project.URL != nil {
+			projectURL = project.URL.String()
+		}
 		articleHTML.WriteString(
 			fmt.Sprintf(
 				"<h2><a href=\"%s\">%s</a></h2>\n",
-				project.URL,
-				project.Name,
+				html.EscapeString(projectURL),
+				html.EscapeString(project.Name),
 			),
 		)
 		articleHTML.WriteString(
 			fmt.Sprintf(
 				"<p>%s</p>\n",
-				project.Description,
+				html.EscapeString(project.Description),
 			),
 		)
 		articleHTML.WriteString(
@@ -53,7 +58,7 @@ func githubTrendingHTMLBuilder(projects []trending.Project) string {
 			articleHTML.WriteString(
 				fmt.Sprintf(
 					"<p>言語: %s</p>\n",
-					project.Language,
+					html.EscapeString(project.Language),
 				),
 			)
 		}
@@ -174,22 +179,22 @@ func run(ctx context.Context) error {
 		{
 			URL:         "https://news.web.nhk/n-data/conf/na/rss/cat0.xml",
 			Subject:     "NHK News【カテゴリ: 総合】",
-			HTMLBuilder: nhknewsHTMLBuilder,
+			HTMLBuilder: simpleFeedHTMLBuilder,
 		},
 		{
 			URL:         "https://news.web.nhk/n-data/conf/na/rss/cat2.xml",
 			Subject:     "NHK News【カテゴリ: 暮らし】",
-			HTMLBuilder: nhknewsHTMLBuilder,
+			HTMLBuilder: simpleFeedHTMLBuilder,
 		},
 		{
 			URL:         "https://rss.itmedia.co.jp/rss/2.0/monoist.xml",
 			Subject:     "MONOist【カテゴリ: 総合】",
-			HTMLBuilder: nhknewsHTMLBuilder,
+			HTMLBuilder: simpleFeedHTMLBuilder,
 		},
 		{
 			URL:         "https://rss.itmedia.co.jp/rss/2.0/mn_fa.xml",
 			Subject:     "MONOist【カテゴリ: FA 関連】",
-			HTMLBuilder: nhknewsHTMLBuilder,
+			HTMLBuilder: simpleFeedHTMLBuilder,
 		},
 	}
 
