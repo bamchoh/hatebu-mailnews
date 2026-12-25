@@ -160,6 +160,16 @@ func run() error {
 			Subject:     "NHK News【カテゴリ: 暮らし】",
 			HTMLBuilder: nhknewsHTMLBuilder,
 		},
+		{
+			URL:         "https://rss.itmedia.co.jp/rss/2.0/monoist.xml",
+			Subject:     "MONOist【カテゴリ: 総合】",
+			HTMLBuilder: nhknewsHTMLBuilder,
+		},
+		{
+			URL:         "https://rss.itmedia.co.jp/rss/2.0/mn_fa.xml",
+			Subject:     "MONOist【カテゴリ: FA 関連】",
+			HTMLBuilder: nhknewsHTMLBuilder,
+		},
 	}
 
 	var g errgroup.Group
