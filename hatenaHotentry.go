@@ -42,13 +42,22 @@ func hatenaHotentryHTMLBuilder(feed *gofeed.Feed) string {
 		bookmarkCount := item.Extensions["hatena"]["bookmarkcount"]
 		imageURL := item.Extensions["hatena"]["imageurl"]
 
-		articleHTML.WriteString(
-			fmt.Sprintf(
-				"<h2>%s - ☆%s</h2>\n",
-				item.Title,
-				bookmarkCount[0].Value,
-			),
-		)
+		if len(bookmarkCount) > 0 {
+			articleHTML.WriteString(
+				fmt.Sprintf(
+					"<h2>%s - ☆%s</h2>\n",
+					item.Title,
+					bookmarkCount[0].Value,
+				),
+			)
+		} else {
+			articleHTML.WriteString(
+				fmt.Sprintf(
+					"<h2>%s</h2>\n",
+					item.Title,
+				),
+			)
+		}
 
 		if len(imageURL) > 0 {
 			articleHTML.WriteString(

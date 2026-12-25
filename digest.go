@@ -163,9 +163,24 @@ func wrapHTML(body string) string {
 `
 }
 
-// sendDigestMail summarizes the sources with Claude and mails the result.
-// If summarizing fails, it mails the error instead so a failure is not silent.
-func sendDigestMail(ctx context.Context, sources []digestSource) error {
+// failuresHTML lists sources that could not be fetched or mailed.
+func failuresHTML(failures []error) string {
+	if len(failures) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("<hr>\n<h3>取得・送信できなかったソース</h3>\n<ul>\n")
+	for _, f := range failures {
+		fmt.Fprintf(&b, "<li>%s</li>\n", html.EscapeString(f.Error()))
+	}
+	b.WriteString("</ul>\n")
+	return b.String()
+}
+
+// sendDigestMail summarizes the sources with Claude and mails the result,
+// followed by the list of failed sources. If summarizing fails, it mails the
+// error instead so a failure is not silent.
+func sendDigestMail(ctx context.Context, sources []digestSource, failures []error) error {
 	date := time.Now().Format("2006/01/02")
 	to := os.Getenv("GMAIL_ADDRESS")
 
@@ -175,13 +190,13 @@ func sendDigestMail(ctx context.Context, sources []digestSource) error {
 		return sendMail(
 			to,
 			fmt.Sprintf("今日のダイジェスト (作成失敗) (%s)", date),
-			wrapHTML("<p>ダイジェストの作成に失敗しました。</p><p>"+html.EscapeString(err.Error())+"</p>"),
+			wrapHTML("<p>ダイジェストの作成に失敗しました。</p><p>"+html.EscapeString(err.Error())+"</p>"+failuresHTML(failures)),
 		)
 	}
 
 	return sendMail(
 		to,
 		fmt.Sprintf("今日のダイジェスト (%s)", date),
-		wrapHTML(summary),
+		wrapHTML(summary+failuresHTML(failures)),
 	)
 }

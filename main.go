@@ -7,13 +7,13 @@ import (
 	"log"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/andygrunwald/go-trending"
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/joho/godotenv"
 	"github.com/mmcdole/gofeed"
-	"golang.org/x/sync/errgroup"
 )
 
 func githubTrendingHTMLBuilder(projects []trending.Project) string {
@@ -138,21 +138,26 @@ func run(ctx context.Context) error {
 	}
 
 	var sources []digestSource
+	// failures collects every source that could not be fetched or mailed.
+	// One failure does not stop the others.
+	var failures []error
 
-	goProjects, err := githubTrending(trending.TimeToday, "go")
-	if goProjects != nil {
-		sources = append(sources, digestSourceFromTrending("GitHub Trending (Go)", goProjects))
-	}
-	if err != nil {
-		return err
+	trendingList := []struct {
+		Name     string
+		Language string
+	}{
+		{Name: "GitHub Trending (Go)", Language: "go"},
+		{Name: "GitHub Trending (全言語)", Language: ""},
 	}
 
-	allProjects, err := githubTrending(trending.TimeToday, "")
-	if allProjects != nil {
-		sources = append(sources, digestSourceFromTrending("GitHub Trending (全言語)", allProjects))
-	}
-	if err != nil {
-		return err
+	for _, t := range trendingList {
+		projects, err := githubTrending(trending.TimeToday, t.Language)
+		if projects != nil {
+			sources = append(sources, digestSourceFromTrending(t.Name, projects))
+		}
+		if err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", t.Name, err))
+		}
 	}
 
 	rssList := []RSSConfig{
@@ -188,36 +193,51 @@ func run(ctx context.Context) error {
 		},
 	}
 
-	var g errgroup.Group
+	var wg sync.WaitGroup
 	feeds := make([]*gofeed.Feed, len(rssList))
+	feedErrs := make([]error, len(rssList))
 
 	for i, rss := range rssList {
-		g.Go(func() error {
-			feed, err := sendFeedMail(rss.URL, rss.Subject, rss.HTMLBuilder)
-			feeds[i] = feed
-			return err
+		wg.Go(func() {
+			feeds[i], feedErrs[i] = sendFeedMail(rss.URL, rss.Subject, rss.HTMLBuilder)
 		})
 	}
 
-	feedErr := g.Wait()
+	wg.Wait()
 
-	for i, feed := range feeds {
-		if feed != nil {
-			sources = append(sources, digestSourceFromFeed(rssList[i].Subject, feed))
+	for i, rss := range rssList {
+		if feeds[i] != nil {
+			sources = append(sources, digestSourceFromFeed(rss.Subject, feeds[i]))
+		}
+		if feedErrs[i] != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", rss.Subject, feedErrs[i]))
 		}
 	}
 
-	// Send the digest even if some feeds failed, using whatever was fetched.
-	return errors.Join(feedErr, sendDigestMail(ctx, sources))
+	// Send the digest even if some sources failed, using whatever was fetched.
+	// The digest mail lists the failures, so they are not silent.
+	digestErr := sendDigestMail(ctx, sources, failures)
+
+	return errors.Join(append(failures, digestErr)...)
+}
+
+// lambdaHandler logs errors instead of returning them. A returned error makes
+// Lambda retry an asynchronous invocation, which would send every mail that
+// already went out a second time.
+func lambdaHandler(ctx context.Context) error {
+	if err := run(ctx); err != nil {
+		log.Printf("run finished with errors: %v", err)
+	}
+	return nil
 }
 
 func main() {
 	if os.Getenv("AWS_LAMBDA_FUNCTION_NAME") != "" {
-		lambda.Start(run)
+		lambda.Start(lambdaHandler)
 		return
-	} else {
-		if err := run(context.Background()); err != nil {
-			log.Fatal(err)
-		}
+	}
+
+	if err := run(context.Background()); err != nil {
+		log.Fatal(err)
 	}
 }
