@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -65,12 +67,14 @@ func githubTrendingHTMLBuilder(projects []trending.Project) string {
 	return articleHTML.String()
 }
 
-func sendFeedMail(rssURL string, subject string, contentBuilder func(*gofeed.Feed) string) error {
+// sendFeedMail fetches the feed and mails it. The parsed feed is returned
+// even if sending fails, so the digest can still use it.
+func sendFeedMail(rssURL string, subject string, contentBuilder func(*gofeed.Feed) string) (*gofeed.Feed, error) {
 	parser := gofeed.NewParser()
 
 	feed, err := parser.ParseURL(rssURL)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	subject = fmt.Sprintf(
@@ -79,20 +83,22 @@ func sendFeedMail(rssURL string, subject string, contentBuilder func(*gofeed.Fee
 		time.Now().Format("2006/01/02"),
 	)
 
-	return sendMail(
+	return feed, sendMail(
 		os.Getenv("GMAIL_ADDRESS"),
 		subject,
 		contentBuilder(feed),
 	)
 }
 
-func githubTrending(dateRange, language string) error {
+// githubTrending fetches trending projects and mails them. The projects are
+// returned even if sending fails, so the digest can still use them.
+func githubTrending(dateRange, language string) ([]trending.Project, error) {
 	trend := trending.NewTrending()
 
 	// Show projects of today
 	projects, err := trend.GetProjects(dateRange, language)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	githubTrendingHTML := githubTrendingHTMLBuilder(projects)
@@ -113,7 +119,7 @@ func githubTrending(dateRange, language string) error {
 		)
 	}
 
-	return sendMail(
+	return projects, sendMail(
 		os.Getenv("GMAIL_ADDRESS"),
 		subject,
 		githubTrendingHTML,
@@ -126,16 +132,26 @@ type RSSConfig struct {
 	HTMLBuilder func(*gofeed.Feed) string
 }
 
-func run() error {
+func run(ctx context.Context) error {
 	if err := godotenv.Load(); err != nil {
 		fmt.Println(".env not found, using environment variables")
 	}
 
-	if err := githubTrending(trending.TimeToday, "go"); err != nil {
+	var sources []digestSource
+
+	goProjects, err := githubTrending(trending.TimeToday, "go")
+	if goProjects != nil {
+		sources = append(sources, digestSourceFromTrending("GitHub Trending (Go)", goProjects))
+	}
+	if err != nil {
 		return err
 	}
 
-	if err := githubTrending(trending.TimeToday, ""); err != nil {
+	allProjects, err := githubTrending(trending.TimeToday, "")
+	if allProjects != nil {
+		sources = append(sources, digestSourceFromTrending("GitHub Trending (全言語)", allProjects))
+	}
+	if err != nil {
 		return err
 	}
 
@@ -173,14 +189,26 @@ func run() error {
 	}
 
 	var g errgroup.Group
+	feeds := make([]*gofeed.Feed, len(rssList))
 
-	for _, rss := range rssList {
+	for i, rss := range rssList {
 		g.Go(func() error {
-			return sendFeedMail(rss.URL, rss.Subject, rss.HTMLBuilder)
+			feed, err := sendFeedMail(rss.URL, rss.Subject, rss.HTMLBuilder)
+			feeds[i] = feed
+			return err
 		})
 	}
 
-	return g.Wait()
+	feedErr := g.Wait()
+
+	for i, feed := range feeds {
+		if feed != nil {
+			sources = append(sources, digestSourceFromFeed(rssList[i].Subject, feed))
+		}
+	}
+
+	// Send the digest even if some feeds failed, using whatever was fetched.
+	return errors.Join(feedErr, sendDigestMail(ctx, sources))
 }
 
 func main() {
@@ -188,7 +216,7 @@ func main() {
 		lambda.Start(run)
 		return
 	} else {
-		if err := run(); err != nil {
+		if err := run(context.Background()); err != nil {
 			log.Fatal(err)
 		}
 	}
