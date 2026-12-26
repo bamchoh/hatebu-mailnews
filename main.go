@@ -219,6 +219,21 @@ func run(ctx context.Context) error {
 		}
 	}
 
+	// The Claude digest is off unless ENABLE_CLAUDE_DIGEST=true.
+	if os.Getenv("ENABLE_CLAUDE_DIGEST") != "true" {
+		// Without the digest, mail the failures on their own so they are
+		// not silent (the Lambda handler does not report errors).
+		var failureMailErr error
+		if len(failures) > 0 {
+			failureMailErr = sendMail(
+				os.Getenv("GMAIL_ADDRESS"),
+				fmt.Sprintf("取得・送信エラー (%s)", time.Now().Format("2006/01/02")),
+				wrapHTML(failuresHTML(failures)),
+			)
+		}
+		return errors.Join(append(failures, failureMailErr)...)
+	}
+
 	// Send the digest even if some sources failed, using whatever was fetched.
 	// The digest mail lists the failures, so they are not silent.
 	digestErr := sendDigestMail(ctx, sources, failures)
