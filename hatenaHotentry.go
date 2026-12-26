@@ -10,18 +10,10 @@ import (
 	"github.com/mmcdole/gofeed"
 )
 
+// hatenaHotentryHTMLBuilder returns an HTML fragment for one section of the
+// news mail.
 func hatenaHotentryHTMLBuilder(feed *gofeed.Feed) string {
 	var articleHTML strings.Builder
-
-	articleHTML.WriteString(`
-<!DOCTYPE html>
-<html>
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body>
-`)
 
 	for _, item := range feed.Items {
 		if item.Link == "" {
@@ -46,7 +38,7 @@ func hatenaHotentryHTMLBuilder(feed *gofeed.Feed) string {
 		if len(bookmarkCount) > 0 {
 			articleHTML.WriteString(
 				fmt.Sprintf(
-					"<h2>%s - ☆%s</h2>\n",
+					"<h3>%s - ☆%s</h3>\n",
 					html.EscapeString(item.Title),
 					html.EscapeString(bookmarkCount[0].Value),
 				),
@@ -54,7 +46,7 @@ func hatenaHotentryHTMLBuilder(feed *gofeed.Feed) string {
 		} else {
 			articleHTML.WriteString(
 				fmt.Sprintf(
-					"<h2>%s</h2>\n",
+					"<h3>%s</h3>\n",
 					html.EscapeString(item.Title),
 				),
 			)
@@ -86,7 +78,7 @@ func hatenaHotentryHTMLBuilder(feed *gofeed.Feed) string {
 
 		if len(comments) > 0 {
 			articleHTML.WriteString(`
-<h3>注目コメント</h3>
+<h4>注目コメント</h4>
 <ul>
 `)
 
@@ -107,11 +99,6 @@ func hatenaHotentryHTMLBuilder(feed *gofeed.Feed) string {
 `)
 		}
 	}
-
-	articleHTML.WriteString(`
-</body>
-</html>
-`)
 
 	return articleHTML.String()
 }
